@@ -9,8 +9,7 @@ const jwt = require('jsonwebtoken');
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '10mb' }));
-
+app.use(express.json({ limit: '40mb' }));
 const pool = new Pool({
   host: process.env.DB_HOST || 'localhost',
   port: Number(process.env.DB_PORT || 5432),
@@ -180,6 +179,8 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 // BUAT PENGADUAN (WARGA & WALK-IN ADMIN)
+
+// BUAT PENGADUAN (WARGA & WALK-IN ADMIN)
 app.post('/api/pengaduan', async (req, res) => {
   try {
     const {
@@ -194,6 +195,7 @@ app.post('/api/pengaduan', async (req, res) => {
       judul,
       deskripsi,
       foto_url,
+      foto_urls = [],
       is_anonymous = false,
       is_anonim = false,
       is_public = true,
@@ -204,14 +206,32 @@ app.post('/api/pengaduan', async (req, res) => {
 
     const anonFlag = Boolean(is_anonymous || is_anonim);
     const pubFlag = is_published === false ? false : Boolean(is_public);
+
     const finalJudul = (judul || '').trim();
     const finalKategori = (kategori || 'Umum').trim();
     const finalDusun = (dusun || 'Dusun Gedangrowo').trim();
     const finalRtRw = (rt_rw || '-').trim();
     const finalDeskripsi = (deskripsi || finalJudul).trim();
-    const finalPelapor = anonFlag
-      ? 'Warga Anonim'
-      : (nama_pelapor || 'Warga Desa').trim();
+    const finalPelapor = (nama_pelapor || 'Warga Desa').trim();
+
+    // Pastikan foto berbentuk array
+    const daftarFoto = Array.isArray(foto_urls)
+      ? foto_urls
+      : [];
+
+    // Kompatibilitas dengan frontend lama
+    const semuaFoto = daftarFoto.length > 0
+      ? daftarFoto
+      : foto_url
+        ? [foto_url]
+        : [];
+
+    if (semuaFoto.length > 5) {
+      return res.status(400).json({
+        status: false,
+        message: 'Maksimal 5 foto untuk setiap laporan.',
+      });
+    }
 
     if (!finalJudul) {
       return res.status(400).json({
@@ -221,14 +241,24 @@ app.post('/api/pengaduan', async (req, res) => {
     }
 
     const kodeTiket = 'GDR-2026-' + Date.now().toString().slice(-4);
+
     const lokasiGabungan =
       (lokasi || '').trim() ||
       `${finalDusun} ${finalRtRw}${patokan && patokan.trim() ? ` (${patokan.trim()})` : ''}`;
 
     const result = await pool.query(
       `INSERT INTO pengaduan
-        (kode_tiket, user_id, nama_pelapor, no_hp, kategori, dusun, rt_rw, patokan, lokasi, judul, deskripsi, foto_url, is_anonymous, is_anonim, is_public, is_published, prioritas, status, jumlah_vote)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 0)
+        (
+          kode_tiket, user_id, nama_pelapor, no_hp,
+          kategori, dusun, rt_rw, patokan, lokasi,
+          judul, deskripsi, foto_url, foto_urls,
+          is_anonymous, is_anonim, is_public, is_published,
+          prioritas, status, jumlah_vote
+        )
+       VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8, $9,
+          $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, 0
+       )
        RETURNING *`,
       [
         kodeTiket,
@@ -242,7 +272,8 @@ app.post('/api/pengaduan', async (req, res) => {
         lokasiGabungan,
         finalJudul,
         finalDeskripsi,
-        foto_url || null,
+        semuaFoto[0] || null,
+        JSON.stringify(semuaFoto),
         anonFlag,
         anonFlag,
         pubFlag,
@@ -257,6 +288,7 @@ app.post('/api/pengaduan', async (req, res) => {
       message: 'Pengaduan berhasil dikirim.',
       data: result.rows[0],
     });
+
   } catch (err) {
     console.error(err);
     return res.status(500).json({

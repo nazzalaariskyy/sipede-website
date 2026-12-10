@@ -1393,6 +1393,61 @@
   object-fit: cover;
 }
 
+.adm-detail-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.adm-detail-photo-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-detail-photo-item img {
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+}
+
+.adm-detail-photo-item span {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.adm-photo-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+}
+
+.adm-photo-preview img {
+  max-width: 90%;
+  max-height: 90%;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.adm-photo-preview-close {
+  position: absolute;
+  top: 20px;
+  right: 30px;
+  background: transparent;
+  border: none;
+  color: white;
+  font-size: 36px;
+  cursor: pointer;
+}
+
 .adm-empty-cell {
   text-align: center !important;
   color: #64748b;

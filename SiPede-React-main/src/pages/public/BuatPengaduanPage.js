@@ -29,7 +29,7 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
   const [dusun, setDusun] = useState('');
   const [rtRw, setRtRw] = useState('');
   const [patokan, setPatokan] = useState('');
-  const [uploadedPhoto, setUploadedPhoto] = useState(null);
+  const [uploadedPhotos, setUploadedPhotos] = useState([]);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successTicket, setSuccessTicket] = useState(null);
@@ -37,30 +37,53 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
   const fileInputRef = useRef(null);
 
   const handleFileUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        alert("Ukuran file melebihi 5MB.");
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const sizeFormatted = (file.size / (1024 * 1024)).toFixed(1) + ' MB';
-        setUploadedPhoto({
-          name: file.name,
-          size: sizeFormatted,
-          url: reader.result
-        });
-      };
-      reader.readAsDataURL(file);
+    const files = Array.from(e.target.files);
+    const validFiles = [];
+
+    if (uploadedPhotos.length + files.length > 5) {
+      alert("Maksimal 5 foto untuk setiap laporan.");
+      e.target.value = '';
+      return;
     }
+
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) {
+        alert(`${file.name} bukan file gambar.`);
+        continue;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        alert(`${file.name} melebihi ukuran 5MB.`);
+        continue;
+      }
+
+      validFiles.push(file);
+    }
+
+    validFiles.forEach((file) => {
+      const reader = new FileReader();
+
+      reader.onloadend = () => {
+        setUploadedPhotos((prev) => [
+          ...prev,
+          {
+            name: file.name,
+            size: (file.size / (1024 * 1024)).toFixed(1) + ' MB',
+            url: reader.result
+          }
+        ]);
+      };
+
+      reader.readAsDataURL(file);
+    });
+
+    e.target.value = '';
   };
 
-  const handleRemovePhoto = () => {
-    setUploadedPhoto(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+  const handleRemovePhoto = (index) => {
+    setUploadedPhotos((prev) =>
+      prev.filter((_, i) => i !== index)
+    );
   };
 
   const handleShareWhatsApp = () => {
@@ -74,8 +97,8 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!isAnonymous && !fullName.trim()) {
-      alert("Harap masukkan Nama Lengkap sesuai KTP, atau aktifkan 'Kirim Sebagai Anonim'.");
+    if (!fullName.trim()) {
+      alert("Harap masukkan Nama Lengkap sesuai KTP.");
       return;
     }
 
@@ -113,7 +136,7 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           user_id: savedUser ? savedUser.id : null,
-          nama_pelapor: isAnonymous ? 'Warga Anonim' : fullName,
+          nama_pelapor: fullName,
           no_hp: phoneNumber,
           kategori: category,
           dusun: dusun,
@@ -121,7 +144,8 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
           patokan: patokan,
           judul: title,
           deskripsi: description,
-          foto_url: uploadedPhoto ? uploadedPhoto.url : null,
+          foto_url: uploadedPhotos.length > 0 ? uploadedPhotos[0].url : null,
+          foto_urls: uploadedPhotos.map((photo) => photo.url),
           is_anonymous: isAnonymous,
           is_public: true,
         }),
@@ -243,7 +267,10 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
                     setTitle('');
                     setDescription('');
                     setPatokan('');
-                    setUploadedPhoto(null);
+                    setUploadedPhotos([]);
+                    if (fileInputRef.current) {
+                      fileInputRef.current.value = '';
+                    }
                   }}
                 >
                   Buat Laporan Lainnya
@@ -268,7 +295,7 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
                       <IconEyeOff size={18} />
                     </div>
                     <div>
-                      <h4 className="anon-title">Kirim Sebagai Anonim</h4>
+                      <h4 className="anon-title">Tampilkan Sebagai Anonim</h4>
                       <p className="anon-desc">Sembunyikan nama Anda dari publikasi rangkuman warga</p>
                     </div>
                   </div>
@@ -294,12 +321,11 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
                     <input 
                       id="nama-pelapor"
                       type="text" 
-                      className={`field-text-input ${isAnonymous ? 'input-dimmed' : ''}`}
-                      placeholder={isAnonymous ? 'Nama Lengkap (Disamarkan sebagai Anonim)' : 'Sesuai KTP (contoh: Sugeng Raharjo)'}
-                      value={isAnonymous ? '' : fullName}
+                      className="field-text-input"
+                      placeholder="Sesuai KTP (contoh: Sugeng Raharjo)"
+                      value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      disabled={isAnonymous}
-                      required={!isAnonymous}
+                      required
                     />
                   </div>
                 </div>
@@ -457,10 +483,11 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
                   <span className="file-size-badge">Maksimal 5MB (JPG, PNG)</span>
                 </div>
 
-                <input 
-                  type="file" 
+                <input
+                  type="file"
                   ref={fileInputRef}
                   accept="image/png, image/jpeg, image/jpg"
+                  multiple
                   style={{ display: 'none' }}
                   onChange={handleFileUpload}
                 />
@@ -482,15 +509,18 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
                   </p>
                 </div>
 
-                {uploadedPhoto && (
-                  <div className="uploaded-file-row">
+                {uploadedPhotos.map((photo, index) => (
+                  <div className="uploaded-file-row" key={`${photo.name}-${index}`}>
                     <div className="uploaded-file-left">
                       <div className="uploaded-file-thumb">
-                        <img src={uploadedPhoto.url} alt={uploadedPhoto.name} />
+                        <img src={photo.url} alt={photo.name} />
                       </div>
+
                       <div className="uploaded-file-meta">
-                        <span className="uploaded-filename">{uploadedPhoto.name}</span>
-                        <span className="uploaded-filesize">{uploadedPhoto.size} • Unggahan Selesai</span>
+                        <span className="uploaded-filename">{photo.name}</span>
+                        <span className="uploaded-filesize">
+                          {photo.size} • Unggahan Selesai
+                        </span>
                       </div>
                     </div>
 
@@ -499,17 +529,18 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
                         <IconCheck size={12} />
                         <span>Terunggah</span>
                       </span>
-                      <button 
-                        type="button" 
+
+                      <button
+                        type="button"
                         className="btn-delete-upload"
-                        onClick={handleRemovePhoto}
+                        onClick={() => handleRemovePhoto(index)}
                         title="Hapus foto"
                       >
                         <IconTrash size={16} />
                       </button>
                     </div>
                   </div>
-                )}
+                ))}
               </div>
 
               <div className="form-declaration-row">

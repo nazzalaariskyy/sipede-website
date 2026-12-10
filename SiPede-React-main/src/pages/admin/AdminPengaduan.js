@@ -65,6 +65,25 @@ export default function AdminPengaduan({
   const [savingRiwayat, setSavingRiwayat] = useState(false);
   const [fotoRiwayat, setFotoRiwayat] = useState('');
   const [namaFotoRiwayat, setNamaFotoRiwayat] = useState('');
+  const [previewFoto, setPreviewFoto] = useState(null);
+
+  const mainPhotos = useMemo(() => {
+    const photos = selectedReport?.foto_urls;
+
+    if (Array.isArray(photos)) return photos;
+
+    if (typeof photos === 'string') {
+      try {
+        return JSON.parse(photos);
+      } catch {
+        return selectedReport?.foto_url ? [selectedReport.foto_url] : [];
+      }
+    }
+
+    return selectedReport?.foto_url
+      ? [selectedReport.foto_url]
+      : [];
+  }, [selectedReport]);
 
   const formatDateTime = (raw) => {
     if (!raw) return '-';
@@ -651,11 +670,18 @@ export default function AdminPengaduan({
                 <div>
                   <span className="adm-cell-sub">Pelapor</span>
                   <div>
-                    <strong>
-                      {selectedReport.is_anonim || selectedReport.is_anonymous
-                        ? 'Anonim (Rahasia)'
-                        : selectedReport.nama_pelapor || 'Warga'}
-                    </strong>
+                    <strong>{selectedReport.nama_pelapor || 'Warga'}</strong>
+                    <div>
+                      <span className="adm-cell-sub">Nomor Telepon</span>
+                      <div>
+                        <strong>
+                          {selectedReport.no_hp ||
+                            selectedReport.nomor_telepon ||
+                            selectedReport.telepon ||
+                            '-'}
+                        </strong>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div>
@@ -682,9 +708,23 @@ export default function AdminPengaduan({
                 </div>
               </div>
 
-              {selectedReport.foto_url && (
+              {mainPhotos.length > 0 && (
                 <div className="adm-detail-photo">
-                  <img src={selectedReport.foto_url} alt={selectedReport.judul} />
+                  <h4>Foto Bukti Pengaduan ({mainPhotos.length})</h4>
+
+                  <div className="adm-detail-photo-grid">
+                    {mainPhotos.map((photo, index) => (
+                      <div key={index} className="adm-detail-photo-item">
+                        <img
+                          src={photo}
+                          alt={`Foto bukti ${index + 1}`}
+                          onClick={() => setPreviewFoto(photo)}
+                          style={{ cursor: 'zoom-in' }}
+                        />
+                        <span>Foto {index + 1}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -850,11 +890,33 @@ export default function AdminPengaduan({
                 </div>
               )}
             </div>
-          </div>
-        </div>
+                  </div>
       </div>
-    );
-  }
+
+      {/* POPUP PREVIEW FOTO */}
+      {previewFoto && (
+        <div
+          className="adm-photo-preview"
+          onClick={() => setPreviewFoto(null)}
+        >
+          <button
+            type="button"
+            className="adm-photo-preview-close"
+            onClick={() => setPreviewFoto(null)}
+          >
+            &times;
+          </button>
+
+          <img
+            src={previewFoto}
+            alt="Preview foto pelapor"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
 
   return (
     <div className="adm-stack">
@@ -974,7 +1036,6 @@ export default function AdminPengaduan({
               ) : (
                 paginatedMgmt.map((r, idx) => {
                   const cls = getStatusClass(r.status);
-                  const isAnon = Boolean(r.is_anonim || r.is_anonymous);
                   const votes = Number(r.jumlah_vote || 0);
                   const prioMeta = getVotePriorityMeta(votes, r.status);
                   return (
@@ -984,9 +1045,9 @@ export default function AdminPengaduan({
                         <div className="adm-cell-sub">{formatDateTime(r.created_at)}</div>
                       </td>
                       <td>
-                        <strong>{isAnon ? 'Anonim' : r.nama_pelapor || 'Warga'}</strong>
+                        <strong>{r.nama_pelapor || 'Warga'}</strong>
                         <div className="adm-cell-sub">
-                          {isAnon ? 'Anonim Publik' : 'Publik'}
+                          {r.no_hp || r.nomor_telepon || r.telepon || '-'}
                         </div>
                       </td>
                       <td>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { IconClock, IconMapPin, IconCheck } from '../../components/common/Icons';
 
 export default function DetailPengaduanPage({ report, onBack }) {
@@ -11,6 +11,7 @@ export default function DetailPengaduanPage({ report, onBack }) {
   const [riwayat, setRiwayat] = useState([]);
   const [loadingRiwayat, setLoadingRiwayat] = useState(true);
   const [previewFoto, setPreviewFoto] = useState(null);
+  const galleryRef = useRef(null);
 
   useEffect(() => {
     if (!report?.id) return;
@@ -101,7 +102,14 @@ export default function DetailPengaduanPage({ report, onBack }) {
     report.details ||
     'Laporan warga telah tercatat di sistem SiPede Desa Gedangrowo dan dipantau tindak lanjutnya.';
 
-  const mainPhoto = report.foto_url || report.image || report.photo || '';
+  const mainPhotos = Array.isArray(report.foto_urls)
+    ? report.foto_urls
+    : report.foto_urls
+      ? JSON.parse(report.foto_urls)
+      : report.foto_url || report.image || report.photo
+        ? [report.foto_url || report.image || report.photo]
+        : [];
+
   const afterPhoto = report.foto_selesai_url || report.after_image || '';
 
   const handleShare = async () => {
@@ -138,9 +146,17 @@ export default function DetailPengaduanPage({ report, onBack }) {
     const printWin = window.open('', '_blank', 'width=820,height=680');
     if (!printWin) return;
 
-    const fotoBlock = mainPhoto
-      ? `<div style="margin-top:16px;"><p><strong>Foto Bukti:</strong></p><img src="${mainPhoto}" alt="${title}" style="max-width:360px;border-radius:8px;border:1px solid #e2e8f0;" /></div>`
-      : '';
+    const fotoBlock = mainPhotos.length > 0
+    ? `
+      <div style="margin-top:16px;">
+        <p><strong>Foto Bukti:</strong></p>
+        ${mainPhotos.map((photo) => `
+          <img src="${photo}" alt="${title}"
+            style="max-width:220px;max-height:220px;object-fit:cover;margin:5px;border-radius:8px;border:1px solid #e2e8f0;" />
+        `).join('')}
+      </div>
+    `
+    : '';
 
     printWin.document.write(`
       <html>
@@ -284,15 +300,51 @@ export default function DetailPengaduanPage({ report, onBack }) {
               <p>{descriptionText}</p>
             </div>
             <div className="uraian-photo-box">
-              {mainPhoto ? (
-                <>
-                  <img
-                    src={mainPhoto}
-                    alt={`Foto laporan ${title}`}
-                    className="uraian-photo-img"
-                  />
-                  <span className="photo-caption-pill">Foto Saat Laporan Masuk</span>
-                </>
+              {mainPhotos.length > 0 ? (
+                <div className="uraian-multiple-photos">
+                  <div className="photo-carousel">
+                    <button
+                      type="button"
+                      className="photo-arrow photo-arrow-left"
+                      onClick={() => {
+                        galleryRef.current?.scrollBy({
+                          left: -400,
+                          behavior: 'smooth',
+                        });
+                      }}
+                    >
+                      &#10094;
+                    </button>
+
+                    <div className="photo-carousel-track" ref={galleryRef}>
+                      {mainPhotos.map((photo, index) => (
+                        <div className="photo-carousel-item" key={index}>
+                          <img
+                            src={photo}
+                            alt={`Foto bukti ${index + 1}`}
+                            onClick={() => setPreviewFoto(photo)}
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="photo-arrow photo-arrow-right"
+                      onClick={() => {
+                        galleryRef.current?.scrollBy({
+                          left: 400,
+                          behavior: 'smooth',
+                        });
+                      }}
+                    >
+                      &#10095;
+                    </button>
+                  </div>
+                  <span className="photo-caption-pill">
+                    {mainPhotos.length} Foto Bukti Laporan
+                  </span>
+                </div>
               ) : (
                 <div className="uraian-photo-placeholder">
                   Foto bukti belum tersedia untuk laporan ini.
@@ -471,25 +523,43 @@ export default function DetailPengaduanPage({ report, onBack }) {
               </p>
             </div>
             <span className="timeline-count-pill">
-              {(mainPhoto ? 1 : 0) +
+              {mainPhotos.length +
                 (afterPhoto ? 1 : 0) +
                 riwayat.filter((item) => item.foto_url).length} Foto Terlampir
             </span>
           </div>
 
           <div className="doc-photo-grid">
-            <div className="doc-photo-card">
-              <div className="doc-photo-frame">
-                {mainPhoto ? (
-                  <img src={mainPhoto} alt="Kondisi awal laporan" className="doc-img" />
-                ) : (
-                  <div className="doc-empty">Belum ada foto kondisi awal</div>
-                )}
-                <span className="doc-tag-badge before">KONDISI LAPORAN</span>
+            {/* Semua foto bukti laporan */}
+            {mainPhotos.length > 0 ? (
+              mainPhotos.map((photo, index) => (
+                <div className="doc-photo-card" key={`foto-awal-${index}`}>
+                  <div className="doc-photo-frame">
+                    <img
+                      src={photo}
+                      alt={`Kondisi awal laporan ${index + 1}`}
+                      className="doc-img"
+                      onClick={() => setPreviewFoto(photo)}
+                      style={{ cursor: 'zoom-in' }}
+                    />
+                    <span className="doc-tag-badge before">
+                      FOTO BUKTI {index + 1}
+                    </span>
+                  </div>
+                  <p className="doc-caption">{title}</p>
+                </div>
+              ))
+            ) : (
+              <div className="doc-photo-card">
+                <div className="doc-photo-frame">
+                  <div className="doc-empty">
+                    Belum ada foto kondisi awal
+                  </div>
+                </div>
               </div>
-              <p className="doc-caption">{title}</p>
-            </div>
+            )}
 
+            {/* Dokumentasi penanganan */}
             {riwayat
               .filter((item) => item.foto_url)
               .map((item) => (
@@ -506,7 +576,6 @@ export default function DetailPengaduanPage({ report, onBack }) {
                       DOKUMENTASI PENANGANAN
                     </span>
                   </div>
-
                   <p className="doc-caption">{item.judul}</p>
                   <p className="doc-subtext">
                     {formatTanggalWaktu(item.created_at)}
@@ -514,6 +583,7 @@ export default function DetailPengaduanPage({ report, onBack }) {
                 </div>
               ))}
           </div>
+
         </div>
           {previewFoto && (
             <div

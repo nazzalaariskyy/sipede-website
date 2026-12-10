@@ -17,7 +17,6 @@ export default function AdminPublikasi({
   onOpenDetail,
   onShowToast,
 }) {
-  const [pubTab, setPubTab] = useState('dipublikasikan');
   const [pubSort, setPubSort] = useState('votes');
   const [pubDusun, setPubDusun] = useState('Semua');
   const [pubPage, setPubPage] = useState(1);
@@ -57,45 +56,51 @@ export default function AdminPublikasi({
   };
 
   const pubStats = useMemo(() => {
-    let dipublikasikan = 0;
-    let disembunyikan = 0;
     let totalVotes = 0;
 
     reports.forEach((r) => {
-      const isPub = r.is_published !== false && r.is_public !== false;
-      if (isPub) dipublikasikan += 1;
-      else disembunyikan += 1;
       totalVotes += Number(r.jumlah_vote || 0);
     });
 
-    return { dipublikasikan, disembunyikan, totalVotes };
+    return {
+      totalLaporan: reports.length,
+      totalVotes,
+    };
   }, [reports]);
 
   const filteredPubReports = useMemo(() => {
     const q = (globalSearch || '').trim().toLowerCase().replace(/^#/, '');
-    const list = reports.filter((r) => {
-      const isPub = r.is_published !== false && r.is_public !== false;
-      if (pubTab === 'dipublikasikan' && !isPub) return false;
-      if (pubTab === 'privat' && isPub) return false;
 
+    const list = reports.filter((r) => {
       const rDusun = r.dusun || r.lokasi || '';
-      if (pubDusun !== 'Semua' && !rDusun.toLowerCase().includes(pubDusun.toLowerCase())) {
+
+      if (
+        pubDusun !== 'Semua' &&
+        !rDusun.toLowerCase().includes(pubDusun.toLowerCase())
+      ) {
         return false;
       }
 
       if (!q) return true;
+
       const hay = [r.kode_tiket, r.judul, r.kategori, r.dusun, r.lokasi]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
+
       return hay.includes(q);
     });
 
     if (pubSort === 'votes') {
-      return [...list].sort((a, b) => Number(b.jumlah_vote || 0) - Number(a.jumlah_vote || 0));
+      return [...list].sort(
+        (a, b) => Number(b.jumlah_vote || 0) - Number(a.jumlah_vote || 0)
+      );
     }
-    return list;
-  }, [reports, pubTab, pubDusun, pubSort, globalSearch]);
+
+    return list.sort(
+      (a, b) => new Date(b.created_at) - new Date(a.created_at)
+    );
+  }, [reports, pubDusun, pubSort, globalSearch]);
 
   const paginatedPub = useMemo(() => {
     const start = (pubPage - 1) * pubPageSize;
@@ -104,36 +109,13 @@ export default function AdminPublikasi({
 
   const totalPubPages = Math.max(1, Math.ceil(filteredPubReports.length / pubPageSize));
 
-  const handleTogglePublish = async (row) => {
-    const currentPub = row.is_published !== false && row.is_public !== false;
-    const nextPub = !currentPub;
-    try {
-      const res = await fetch(`${API_BASE}/pengaduan/${row.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_published: nextPub, is_public: nextPub }),
-      });
-      const json = await res.json();
-      const updated = json.data || { ...row, is_published: nextPub, is_public: nextPub };
-      setReports((prev) => prev.map((item) => (item.id === row.id ? updated : item)));
-      onShowToast &&
-        onShowToast(
-          nextPub
-            ? 'Laporan ditampilkan pada Feed Publik.'
-            : 'Laporan dipindahkan ke Sensitif & Privat.'
-        );
-    } catch {
-      onShowToast && onShowToast('Gagal mengubah status publikasi.');
-    }
-  };
-
   return (
     <div className="adm-stack">
       <div className="adm-page-head-row">
         <div>
-          <h1>Manajemen Feed &amp; Moderasi Transparansi Publik</h1>
+          <h1>Manajemen Laporan Publik</h1>
           <p>
-            Atur pengaduan yang tampil pada Feed Warga, saring isu sensitif, dan kelola antrean prioritas (Vote).
+            Kelola daftar laporan warga, pantau dukungan, dan prioritaskan penanganan pengaduan.
           </p>
         </div>
       </div>
@@ -141,24 +123,15 @@ export default function AdminPublikasi({
       <div className="adm-kpi-grid adm-kpi-3">
         <div className="adm-kpi-card">
           <div className="adm-kpi-top">
-            <span>FEED DIPUBLIKASIKAN</span>
-            <span className="adm-kpi-ico green">&#128065;</span>
+            <span>TOTAL LAPORAN</span>
           </div>
-          <strong>{pubStats.dipublikasikan}</strong>
-          <small className="adm-kpi-green">Transparan untuk warga</small>
+          <strong>{pubStats.totalLaporan}</strong>
+          <small className="adm-muted">Seluruh laporan warga</small>
         </div>
-        <div className="adm-kpi-card">
-          <div className="adm-kpi-top">
-            <span>DISEMBUNYIKAN (PRIVAT)</span>
-            <span className="adm-kpi-ico slate">&#128683;</span>
-          </div>
-          <strong>{pubStats.disembunyikan}</strong>
-          <small className="adm-muted">Diproses internal saja</small>
-        </div>
+
         <div className="adm-kpi-card">
           <div className="adm-kpi-top">
             <span>TOTAL VOTE MASUK</span>
-            <span className="adm-kpi-ico teal">&#128077;</span>
           </div>
           <strong>{pubStats.totalVotes}</strong>
           <small className="adm-kpi-teal">Partisipasi aktif warga</small>
@@ -166,28 +139,6 @@ export default function AdminPublikasi({
       </div>
 
       <div className="adm-panel">
-        <div className="adm-subtabs-row">
-          <button
-            type="button"
-            className={`adm-subtab-btn ${pubTab === 'dipublikasikan' ? 'active' : ''}`}
-            onClick={() => {
-              setPubTab('dipublikasikan');
-              setPubPage(1);
-            }}
-          >
-            Feed Dipublikasikan ({pubStats.dipublikasikan})
-          </button>
-          <button
-            type="button"
-            className={`adm-subtab-btn ${pubTab === 'privat' ? 'active' : ''}`}
-            onClick={() => {
-              setPubTab('privat');
-              setPubPage(1);
-            }}
-          >
-            Laporan Sensitif &amp; Privat ({pubStats.disembunyikan})
-          </button>
-        </div>
 
         <div className="adm-pub-toolbar">
           <div className="adm-pub-left-filters">
@@ -229,21 +180,20 @@ export default function AdminPublikasi({
                 <th>JUDUL &amp; LOKASI ADUAN</th>
                 <th>KATEGORI LAYANAN</th>
                 <th>STATUS PENANGANAN</th>
-                <th>AKSI MODERASI</th>
+                <th>AKSI</th>
               </tr>
             </thead>
             <tbody>
               {paginatedPub.length === 0 ? (
                 <tr>
                   <td colSpan="6" className="adm-empty-cell">
-                    Tidak ada laporan pada kategori publikasi ini.
+                    Tidak ada laporan yang ditemukan.
                   </td>
                 </tr>
               ) : (
                 paginatedPub.map((r, idx) => {
                   const votes = Number(r.jumlah_vote || 0);
                   const prioMeta = getVotePriorityMeta(votes, r.status);
-                  const isPub = r.is_published !== false && r.is_public !== false;
                   return (
                     <tr key={r.id || r.kode_tiket || idx}>
                       <td>
@@ -280,13 +230,6 @@ export default function AdminPublikasi({
                             onClick={() => onOpenDetail(r)}
                           >
                             &#128065; Detail
-                          </button>
-                          <button
-                            type="button"
-                            className={isPub ? 'adm-btn-soft-red' : 'adm-btn-emerald'}
-                            onClick={() => handleTogglePublish(r)}
-                          >
-                            {isPub ? 'Sembunyikan' : 'Publikasikan'}
                           </button>
                         </div>
                       </td>
