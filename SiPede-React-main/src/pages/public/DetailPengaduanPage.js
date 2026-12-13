@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { IconClock, IconMapPin, IconCheck } from '../../components/common/Icons';
 
 export default function DetailPengaduanPage({ report, onBack }) {

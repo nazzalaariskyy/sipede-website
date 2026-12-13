@@ -1,7 +1,5 @@
 import React, { useState, useMemo } from 'react';
 
-const API_BASE = 'http://localhost:5001/api';
-
 const DUSUN_OPSI = [
   'Dusun Gedangrowo',
   'Dusun Karanganyar',

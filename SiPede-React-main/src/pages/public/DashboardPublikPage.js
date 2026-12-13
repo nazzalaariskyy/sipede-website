@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { IconSearch } from '../../components/common/Icons';
 
 export default function DashboardPublikPage({
@@ -41,7 +41,7 @@ export default function DashboardPublikPage({
     return Number.isFinite(parsedNum) && parsedNum > 0 ? parsedNum : 0;
   };
 
-  const fetchReports = async () => {
+  const fetchReports = useCallback(async () => {
     setLoading(true);
     setErrorMsg('');
     try {
@@ -64,11 +64,11 @@ export default function DashboardPublikPage({
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchReports();
-  }, []);
+  }, [fetchReports]);
 
   useEffect(() => {
     setCurrentPage(1);
