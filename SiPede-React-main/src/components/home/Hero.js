@@ -78,7 +78,7 @@ export default function Hero({ onOpenBuatModal, onOpenLacakModal }) {
             {/* Top card: Village officer consulting with resident */}
             <div className="hero-image-card card-primary">
               <img 
-                src="https://images.unsplash.com/photo-1573497620053-ea5300f94f21?auto=format&fit=crop&w=700&q=80" 
+                src={`${process.env.PUBLIC_URL}/images/gambar2.png`}
                 alt="Pelayanan Warga dan Perangkat Desa Gedangrowo"
                 className="hero-img"
               />
@@ -91,7 +91,7 @@ export default function Hero({ onOpenBuatModal, onOpenLacakModal }) {
             {/* Bottom card: Staff reviewing reports on computer */}
             <div className="hero-image-card card-secondary">
               <img 
-                src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=80" 
+                src={`${process.env.PUBLIC_URL}/images/gambar1.png`}
                 alt="Petugas Administrasi Desa Memverifikasi Dokumen"
                 className="hero-img"
               />
