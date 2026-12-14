@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { uploadToCloudinary } from '../../utils/uploadToCloudinary';
 import { 
   IconCheck, 
   IconUser, 
@@ -57,33 +58,29 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
         continue;
       }
 
-      validFiles.push(file);
+      validFiles.push({
+        file,
+        name: file.name,
+        size: (file.size / (1024 * 1024)).toFixed(1) + ' MB',
+        url: URL.createObjectURL(file)
+      });
     }
 
-    validFiles.forEach((file) => {
-      const reader = new FileReader();
-
-      reader.onloadend = () => {
-        setUploadedPhotos((prev) => [
-          ...prev,
-          {
-            name: file.name,
-            size: (file.size / (1024 * 1024)).toFixed(1) + ' MB',
-            url: reader.result
-          }
-        ]);
-      };
-
-      reader.readAsDataURL(file);
-    });
+    setUploadedPhotos((prev) => [...prev, ...validFiles]);
 
     e.target.value = '';
   };
 
   const handleRemovePhoto = (index) => {
-    setUploadedPhotos((prev) =>
-      prev.filter((_, i) => i !== index)
-    );
+    setUploadedPhotos((prev) => {
+      const photoToRemove = prev[index];
+
+      if (photoToRemove?.url) {
+        URL.revokeObjectURL(photoToRemove.url);
+      }
+
+      return prev.filter((_, i) => i !== index);
+    });
   };
 
   const handleShareWhatsApp = () => {
@@ -94,6 +91,7 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
     window.open(whatsappUrl, '_blank');
   };
 
+  
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -130,33 +128,45 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
     setIsSubmitting(true);
 
     try {
-      const savedUser = JSON.parse(localStorage.getItem('sipede_user') || 'null');
-      const res = await fetch('https://sipede-website-xb6t.vercel.app/api/pengaduan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_id: savedUser ? savedUser.id : null,
-          nama_pelapor: fullName,
-          no_hp: phoneNumber,
-          kategori: category,
-          dusun: dusun,
-          rt_rw: rtRw,
-          patokan: patokan,
-          judul: title,
-          deskripsi: description,
-          foto_url: uploadedPhotos.length > 0 ? uploadedPhotos[0].url : null,
-          foto_urls: uploadedPhotos.map((photo) => photo.url),
-          is_anonymous: isAnonymous,
-          is_public: true,
-        }),
-      });
+      const savedUser = JSON.parse(
+        localStorage.getItem('sipede_user') || 'null'
+      );
+
+      // 1. Upload semua foto ke Cloudinary
+      const fotoUrls = await Promise.all(
+        uploadedPhotos.map((photo) =>
+          uploadToCloudinary(photo.file, 'sipede/pengaduan')
+        )
+      );
+
+      // 2. Kirim data pengaduan beserta URL foto ke backend
+      const res = await fetch(
+        'https://sipede-website-xb6t.vercel.app/api/pengaduan',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            user_id: savedUser ? savedUser.id : null,
+            nama_pelapor: fullName,
+            no_hp: phoneNumber,
+            kategori: category,
+            dusun: dusun,
+            rt_rw: rtRw,
+            patokan: patokan,
+            judul: title,
+            deskripsi: description,
+            foto_url: fotoUrls.length > 0 ? fotoUrls[0] : null,
+            foto_urls: fotoUrls,
+            is_anonymous: isAnonymous,
+            is_public: true,
+          }),
+        }
+      );
 
       const result = await res.json();
-      setIsSubmitting(false);
 
       if (!res.ok || !result.status) {
-        alert(result.message || 'Gagal mengirim pengaduan.');
-        return;
+        throw new Error(result.message || 'Gagal mengirim pengaduan.');
       }
 
       const created = result.data;
@@ -174,11 +184,15 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
           time: 'Baru saja'
         });
       }
+
     } catch (err) {
+      console.error('Gagal mengirim pengaduan:', err);
+      alert(err.message || 'Terjadi kesalahan saat mengirim pengaduan.');
+    } finally {
       setIsSubmitting(false);
-      alert('Tidak dapat terhubung ke server backend (port 5000).');
     }
   };
+
 
   return (
     <div className="pengaduan-page-wrapper">
@@ -519,7 +533,7 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
                       <div className="uploaded-file-meta">
                         <span className="uploaded-filename">{photo.name}</span>
                         <span className="uploaded-filesize">
-                          {photo.size} • Unggahan Selesai
+                          {photo.size} • Siap diunggah
                         </span>
                       </div>
                     </div>
@@ -527,7 +541,7 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
                     <div className="uploaded-file-right">
                       <span className="uploaded-status-badge">
                         <IconCheck size={12} />
-                        <span>Terunggah</span>
+                        <span>Siap</span>
                       </span>
 
                       <button
@@ -565,7 +579,7 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
                   disabled={isSubmitting}
                 >
                   <IconSend size={16} />
-                  <span>{isSubmitting ? 'Mengirimkan Pengaduan...' : 'Kirim Pengaduan Sekarang'}</span>
+                  <span>{isSubmitting ? 'Mengunggah Foto & Mengirim...' : 'Kirim Pengaduan Sekarang'}</span>
                 </button>
               </div>
             </form>
