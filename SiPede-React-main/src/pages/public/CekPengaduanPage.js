@@ -2,13 +2,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { IconSearch, IconClock, IconMapPin, IconCheck } from '../../components/common/Icons';
 
 export default function CekPengaduanPage({
+  reports = [],
+  loading = false,
+  errorMsg = '',
+  onRefresh,
   onSelectDetail,
   onBackHome,
   initialSearch = '',
 }) {
-  const [reports, setReports] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState('');
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [statusFilter, setStatusFilter] = useState('Semua');
   const [sortOrder, setSortOrder] = useState('terbaru');
@@ -17,30 +18,6 @@ export default function CekPengaduanPage({
   const [currentPage, setCurrentPage] = useState(1);
 
   const itemsPerPage = 5;
-
-  const fetchReports = async () => {
-    setLoading(true);
-    setErrorMsg('');
-    try {
-      const res = await fetch('https://sipede-website-xb6t.vercel.app/api/pengaduan');
-      const json = await res.json();
-
-      if (json.status && Array.isArray(json.data)) {
-        setReports(json.data);
-      } else {
-        setReports([]);
-      }
-    } catch (err) {
-      console.error('Gagal memuat daftar pengaduan:', err);
-      setErrorMsg('Tidak dapat memuat data pengaduan dari server (port 5001).');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchReports();
-  }, []);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -301,7 +278,7 @@ export default function CekPengaduanPage({
           {!loading && errorMsg && (
             <div className="cek-state-box error">
               <p>{errorMsg}</p>
-              <button type="button" className="btn-retry" onClick={fetchReports}>
+              <button type="button" className="btn-retry" onClick={onRefresh}>
                 Coba Muat Ulang
               </button>
             </div>

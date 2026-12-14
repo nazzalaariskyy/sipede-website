@@ -69,7 +69,13 @@ export default function App() {
     }
   });
   const [reports, setReports] = useState([]);
+  const [publicReportsData, setPublicReportsData] = useState([]);
   const [settings, setSettings] = useState({});
+  const [reportsLoading, setReportsLoading] = useState(true);
+  const [publicReportsLoading, setPublicReportsLoading] = useState(true);
+
+  const [reportsError, setReportsError] = useState('');
+  const [publicReportsError, setPublicReportsError] = useState('');
   const [selectedReport, setSelectedReport] = useState(null);
   const [currentUser, setCurrentUser] = useState(() => {
     try {
@@ -88,15 +94,48 @@ export default function App() {
   };
 
   const fetchReports = async () => {
+    setReportsLoading(true);
+    setReportsError('');
+
     try {
       const res = await fetch(`${API_BASE}/pengaduan`);
-      if (!res.ok) return;
+      if (!res.ok) throw new Error('Gagal mengambil data pengaduan.');
+
       const json = await res.json();
+
       if (json.status && Array.isArray(json.data)) {
         setReports(json.data.map(normalizeReportItem));
+      } else {
+        throw new Error('Format data pengaduan tidak sesuai.');
       }
-    } catch {
-      // Tetap lanjut jika backend belum menyala
+    } catch (err) {
+      console.error('Gagal mengambil pengaduan:', err);
+      setReportsError('Tidak dapat memuat data pengaduan.');
+    } finally {
+      setReportsLoading(false);
+    }
+  };
+
+  const fetchPublicReports = async () => {
+    setPublicReportsLoading(true);
+    setPublicReportsError('');
+
+    try {
+      const res = await fetch(`${API_BASE}/public/pengaduan`);
+      if (!res.ok) throw new Error('Gagal mengambil data publik.');
+
+      const json = await res.json();
+
+      if (json.status && Array.isArray(json.data)) {
+        setPublicReportsData(json.data);
+      } else {
+        throw new Error('Format data publik tidak sesuai.');
+      }
+    } catch (err) {
+      console.error('Gagal mengambil data publik:', err);
+      setPublicReportsError('Tidak dapat memuat data transparansi publik.');
+    } finally {
+      setPublicReportsLoading(false);
     }
   };
 
@@ -117,6 +156,7 @@ export default function App() {
 
   useEffect(() => {
     fetchReports();
+    fetchPublicReports();
     fetchSettings();
   }, []);
 
@@ -215,6 +255,7 @@ export default function App() {
           onSelectDetail={handleSelectDetail}
           onBackHome={() => {
             fetchReports();
+            fetchPublicReports();
             setActivePage('beranda');
           }}
           onLogout={handleLogout}
@@ -310,6 +351,7 @@ export default function App() {
               onNavigate={handleNavigate}
               onComplaintSubmitted={() => {
                 fetchReports();
+                fetchPublicReports();
                 showToast('Pengaduan berhasil dikirim!');
               }}
             />
@@ -317,6 +359,10 @@ export default function App() {
 
           {(activePage === 'cek-pengaduan' || activePage === 'cek') && (
             <CekPengaduanPage
+              reports={reports}
+              loading={reportsLoading}
+              errorMsg={reportsError}
+              onRefresh={fetchReports}
               onSelectDetail={handleSelectDetail}
               onBackHome={() => handleNavigate('beranda')}
             />
@@ -332,6 +378,10 @@ export default function App() {
 
           {(activePage === 'dashboard-publik' || activePage === 'dashboard') && (
             <DashboardPublikPage
+              reports={publicReportsData}
+              loading={publicReportsLoading}
+              errorMsg={publicReportsError}
+              onRefresh={fetchPublicReports}
               onSelectDetail={handleSelectDetail}
               onOpenBuat={() => handleNavigate('buat-pengaduan')}
               onOpenCek={() => handleNavigate('cek-pengaduan')}

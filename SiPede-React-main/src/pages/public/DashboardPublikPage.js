@@ -1,17 +1,17 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { IconSearch } from '../../components/common/Icons';
 
 export default function DashboardPublikPage({
+  reports = [],
+  loading = false,
+  errorMsg = '',
+  onRefresh,
   onSelectDetail,
   onOpenBuat,
   onOpenCek,
   currentUser,
   onNavigate,
 }) {
-
-  const [reports, setReports] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState('');
 
   // Filter & Sort state
   const [periodFilter, setPeriodFilter] = useState('Semua');
@@ -40,35 +40,6 @@ export default function DashboardPublikPage({
     const parsedNum = Number(item.jumlah_vote ?? item.votes ?? item.dukungan);
     return Number.isFinite(parsedNum) && parsedNum > 0 ? parsedNum : 0;
   };
-
-  const fetchReports = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
-    try {
-      const res = await fetch('https://sipede-website-xb6t.vercel.app/api/public/pengaduan');
-      const json = await res.json();
-      const list = json.status && Array.isArray(json.data) ? json.data : [];
-      setReports(list);
-
-      const initialVotes = {};
-
-      list.forEach((item, idx) => {
-        const key = getReportKey(item, idx);
-        initialVotes[key] = getBaseVotes(item);
-      });
-
-      setVotesMap(initialVotes);
-    } catch (err) {
-      console.error('Gagal memuat dashboard publik:', err);
-      setErrorMsg('Tidak dapat memuat data transparansi dari server (port 5001).');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchReports();
-  }, [fetchReports]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -498,7 +469,7 @@ export default function DashboardPublikPage({
           {!loading && errorMsg && (
             <div className="publik-empty-box error">
               <p>{errorMsg}</p>
-              <button type="button" className="btn-retry" onClick={fetchReports}>
+              <button type="button" className="btn-retry" onClick={onRefresh}>
                 Coba Lagi
               </button>
             </div>
