@@ -1,6 +1,9 @@
 const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
 const UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
 
+console.log('Cloudinary Cloud Name:', CLOUD_NAME);
+console.log('Cloudinary Upload Preset:', UPLOAD_PRESET);
+
 export async function uploadToCloudinary(file, folder = 'sipede') {
   if (!CLOUD_NAME || !UPLOAD_PRESET) {
     throw new Error('Konfigurasi Cloudinary belum tersedia.');
