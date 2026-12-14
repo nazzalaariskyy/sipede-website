@@ -172,8 +172,6 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 // BUAT PENGADUAN (WARGA & WALK-IN ADMIN)
-
-// BUAT PENGADUAN (WARGA & WALK-IN ADMIN)
 app.post('/api/pengaduan', async (req, res) => {
   try {
     const {
@@ -359,33 +357,81 @@ app.post('/api/pengaduan/:id/vote', authenticateToken, async (req, res) => {
 });
 
 // CEK PENGADUAN
+
 app.get('/api/pengaduan', async (req, res) => {
   try {
     const { kode, user_id, search } = req.query;
-    let sql = 'SELECT * FROM pengaduan WHERE 1=1';
+    let sql = `
+      SELECT
+        (
+          (to_jsonb(p) - 'foto_url' - 'foto_urls')
+          || jsonb_build_object(
+            'foto_url',
+            CASE
+              WHEN p.foto_url LIKE 'data:image/%' THEN NULL
+              ELSE p.foto_url
+            END,
+            'foto_urls',
+            CASE
+              WHEN jsonb_typeof(p.foto_urls) = 'array' THEN
+                COALESCE(
+                  (
+                    SELECT jsonb_agg(to_jsonb(photo.url))
+                    FROM jsonb_array_elements_text(p.foto_urls)
+                      AS photo(url)
+                    WHERE photo.url NOT LIKE 'data:image/%'
+                  ),
+                  '[]'::jsonb
+                )
+              ELSE '[]'::jsonb
+            END
+          )
+        ) AS report
+      FROM pengaduan p
+      WHERE 1=1
+    `;
+
     const params = [];
 
     if (kode) {
       params.push(kode.trim());
-      sql += ` AND LOWER(kode_tiket) = LOWER($${params.length})`;
-    }
-    if (user_id) {
-      params.push(user_id);
-      sql += ` AND user_id = $${params.length}`;
-    }
-    if (search) {
-      params.push(`%${search.trim()}%`);
-      sql += ` AND (LOWER(judul) LIKE LOWER($${params.length}) OR LOWER(kode_tiket) LIKE LOWER($${params.length}) OR LOWER(lokasi) LIKE LOWER($${params.length}))`;
+      sql += ` AND LOWER(p.kode_tiket) = LOWER($${params.length})`;
     }
 
-    sql += ' ORDER BY created_at DESC';
+    if (user_id) {
+      params.push(user_id);
+      sql += ` AND p.user_id = $${params.length}`;
+    }
+
+    if (search) {
+      params.push(`%${search.trim()}%`);
+      sql += `
+        AND (
+          LOWER(p.judul) LIKE LOWER($${params.length})
+          OR LOWER(p.kode_tiket) LIKE LOWER($${params.length})
+          OR LOWER(p.lokasi) LIKE LOWER($${params.length})
+        )
+      `;
+    }
+
+    sql += ' ORDER BY p.created_at DESC';
+
     const result = await pool.query(sql, params);
-    return res.status(200).json({ status: true, data: result.rows });
+
+    return res.status(200).json({
+      status: true,
+      data: result.rows.map(row => row.report),
+    });
+
   } catch (err) {
     console.error(err);
-    return res.status(500).json({ status: false, message: 'Gagal mengambil data pengaduan.' });
+    return res.status(500).json({
+      status: false,
+      message: 'Gagal mengambil data pengaduan.',
+    });
   }
 });
+
 
 // DETAIL PENGADUAN
 app.get('/api/pengaduan/:idOrKode', async (req, res) => {
@@ -572,7 +618,10 @@ app.get('/api/public/pengaduan', async (req, res) => {
         lokasi,
         judul,
         deskripsi,
-        foto_url,
+        CASE
+          WHEN foto_url LIKE 'data:image/%' THEN NULL
+          ELSE foto_url
+        END AS foto_url,
         status,
         prioritas,
         jumlah_vote,
