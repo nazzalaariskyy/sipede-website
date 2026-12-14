@@ -131,7 +131,7 @@ export default function BuatPengaduanPage({ onNavigate, onComplaintSubmitted }) 
 
     try {
       const savedUser = JSON.parse(localStorage.getItem('sipede_user') || 'null');
-      const res = await fetch('http://localhost:5001/api/pengaduan', {
+      const res = await fetch('https://sipede-website-xb6t.vercel.app/api/pengaduan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

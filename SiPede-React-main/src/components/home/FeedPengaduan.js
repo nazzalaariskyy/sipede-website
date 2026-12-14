@@ -12,7 +12,7 @@ export default function FeedPengaduan({ onSelectReport, onViewAll }) {
       setLoading(true);
       setErrorMsg('');
       try {
-        const res = await fetch('http://localhost:5001/api/pengaduan');
+        const res = await fetch('https://sipede-website-xb6t.vercel.app/api/pengaduan');
         const json = await res.json();
         const list = json.status && Array.isArray(json.data) ? json.data : [];
         if (active) setReports(list.slice(0, 3));

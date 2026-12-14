@@ -17,7 +17,7 @@ import {
   LogOut
 } from 'lucide-react';
 
-const API_BASE = 'http://localhost:5001/api';
+const API_BASE = 'https://sipede-website-xb6t.vercel.app/api';
 
 const INITIAL_SETTINGS = {
   nama_sistem: 'SiPede (Sistem Pengaduan & Layanan Warga)',

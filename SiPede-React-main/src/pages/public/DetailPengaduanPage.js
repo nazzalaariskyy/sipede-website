@@ -21,7 +21,7 @@ export default function DetailPengaduanPage({ report, onBack }) {
         setLoadingRiwayat(true);
 
         const response = await fetch(
-          `http://localhost:5001/api/pengaduan/${report.id}/riwayat`
+          `https://sipede-website-xb6t.vercel.app/api/pengaduan/${report.id}/riwayat`
         );
 
         const result = await response.json();

@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef } from 'react';
 
-const API_BASE = 'http://localhost:5001/api';
+const API_BASE = 'https://sipede-website-xb6t.vercel.app/api';
 
 const EMPTY_WALKIN = {
   nama_pelapor: '',

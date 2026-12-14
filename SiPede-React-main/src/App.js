@@ -19,7 +19,7 @@ import ScrollReveal from './components/common/ScrollReveal';
 import FAQ from './components/home/FAQ';
 import { motion } from 'framer-motion';
 
-const API_BASE = 'http://localhost:5001/api';
+const API_BASE = 'https://sipede-website-xb6t.vercel.app/api';
 
 function normalizeReportItem(raw) {
   if (!raw || typeof raw !== 'object') return raw;

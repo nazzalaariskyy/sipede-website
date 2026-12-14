@@ -22,7 +22,7 @@ export default function CekPengaduanPage({
     setLoading(true);
     setErrorMsg('');
     try {
-      const res = await fetch('http://localhost:5001/api/pengaduan');
+      const res = await fetch('https://sipede-website-xb6t.vercel.app/api/pengaduan');
       const json = await res.json();
 
       if (json.status && Array.isArray(json.data)) {

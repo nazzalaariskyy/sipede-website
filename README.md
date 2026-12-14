@@ -84,7 +84,7 @@ node server.js
 Backend berjalan pada:
 
 ```text
-http://localhost:5001
+https://sipede-website-xb6t.vercel.app
 ```
 
 ### 4. Menjalankan Frontend

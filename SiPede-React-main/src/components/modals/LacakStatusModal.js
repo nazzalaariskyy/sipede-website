@@ -109,7 +109,7 @@ export default function LacakStatusModal({ isOpen, onClose, initialTicket = null
 
     setLoading(true);
     try {
-      const res = await fetch(`http://localhost:5001/api/pengaduan?kode=${encodeURIComponent(cleanId)}`);
+      const res = await fetch(`https://sipede-website-xb6t.vercel.app/api/pengaduan?kode=${encodeURIComponent(cleanId)}`);
       const json = await res.json();
 
       if (json.status && Array.isArray(json.data) && json.data.length > 0) {

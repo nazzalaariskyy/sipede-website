@@ -45,7 +45,7 @@ export default function DashboardPublikPage({
     setLoading(true);
     setErrorMsg('');
     try {
-      const res = await fetch('http://localhost:5001/api/public/pengaduan');
+      const res = await fetch('https://sipede-website-xb6t.vercel.app/api/public/pengaduan');
       const json = await res.json();
       const list = json.status && Array.isArray(json.data) ? json.data : [];
       setReports(list);
@@ -256,7 +256,7 @@ export default function DashboardPublikPage({
 
     try {
       const res = await fetch(
-        `http://localhost:5001/api/pengaduan/${row.id}/vote`,
+        `https://sipede-website-xb6t.vercel.app/api/pengaduan/${row.id}/vote`,
         {
           method: 'POST',
           headers: {

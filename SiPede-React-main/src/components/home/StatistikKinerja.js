@@ -8,7 +8,7 @@ export default function StatistikKinerja() {
     let active = true;
     const loadStats = async () => {
       try {
-        const res = await fetch('http://localhost:5001/api/pengaduan');
+        const res = await fetch('https://sipede-website-xb6t.vercel.app/api/pengaduan');
         const json = await res.json();
         const list = json.status && Array.isArray(json.data) ? json.data : [];
         if (active) setReports(list);
