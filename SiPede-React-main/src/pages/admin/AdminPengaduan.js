@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
+import { uploadToCloudinary } from '../../utils/uploadToCloudinary';
 
 const API_BASE = 'https://sipede-website-xb6t.vercel.app/api';
 
@@ -52,6 +53,7 @@ export default function AdminPengaduan({
   const [mgmtPageSize, setMgmtPageSize] = useState(10);
 
   const [walkInForm, setWalkInForm] = useState(EMPTY_WALKIN);
+  const [walkInPhotoFile, setWalkInPhotoFile] = useState(null);
   const [submittingWalkIn, setSubmittingWalkIn] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -65,6 +67,7 @@ export default function AdminPengaduan({
   const [savingRiwayat, setSavingRiwayat] = useState(false);
   const [fotoRiwayat, setFotoRiwayat] = useState('');
   const [namaFotoRiwayat, setNamaFotoRiwayat] = useState('');
+  const [fotoRiwayatFile, setFotoRiwayatFile] = useState(null);
   const [previewFoto, setPreviewFoto] = useState(null);
 
   const mainPhotos = useMemo(() => {
@@ -197,16 +200,26 @@ export default function AdminPengaduan({
   const handlePhotoFileChange = (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setWalkInForm((prev) => ({
-        ...prev,
-        foto_url: String(reader.result || ''),
-        foto_nama: file.name,
-        foto_ukuran: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
-      }));
-    };
-    reader.readAsDataURL(file);
+
+    if (!file.type.startsWith('image/')) {
+      alert('File harus berupa gambar.');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Ukuran foto maksimal 5 MB.');
+      e.target.value = '';
+      return;
+    }
+
+    setWalkInPhotoFile(file);
+
+    setWalkInForm((prev) => ({
+      ...prev,
+      foto_url: URL.createObjectURL(file),
+      foto_nama: file.name,
+      foto_ukuran: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+    }));
   };
 
   const handleCreateWalkIn = async (e) => {
@@ -214,6 +227,9 @@ export default function AdminPengaduan({
     if (!walkInForm.judul.trim()) return;
     setSubmittingWalkIn(true);
     try {
+      const fotoUrl = walkInPhotoFile
+      ? await uploadToCloudinary(walkInPhotoFile, 'sipede/pengaduan')
+      : null;
       const lokasiGabungan = [
         walkInForm.dusun || 'Dusun Gedangrowo',
         walkInForm.rt_rw || '-',
@@ -239,7 +255,7 @@ export default function AdminPengaduan({
           patokan: walkInForm.patokan || null,
           lokasi: lokasiGabungan,
           prioritas: walkInForm.prioritas || 'Sedang',
-          foto_url: walkInForm.foto_url || null,
+          foto_url: fotoUrl,
           status: settings?.auto_verifikasi_laporan ? 'Diproses' : 'Menunggu',
         }),
       });
@@ -251,6 +267,7 @@ export default function AdminPengaduan({
         setReports((prev) => [json.data, ...prev]);
       }
       setWalkInForm(EMPTY_WALKIN);
+      setWalkInPhotoFile(null);
       setSubView('list');
       onShowToast && onShowToast('Pengaduan walk-in berhasil disimpan ke database.');
     } catch (err) {
@@ -301,17 +318,19 @@ export default function AdminPengaduan({
 
     if (!file.type.startsWith('image/')) {
       alert('File harus berupa gambar.');
+      e.target.value = '';
       return;
     }
 
-    const reader = new FileReader();
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Ukuran foto maksimal 5 MB.');
+      e.target.value = '';
+      return;
+    }
 
-    reader.onloadend = () => {
-      setFotoRiwayat(reader.result);
-      setNamaFotoRiwayat(file.name);
-    };
-
-    reader.readAsDataURL(file);
+    setFotoRiwayatFile(file);
+    setFotoRiwayat(URL.createObjectURL(file));
+    setNamaFotoRiwayat(file.name);
   };
 
   const handleAddRiwayat = async (e) => {
@@ -322,6 +341,9 @@ export default function AdminPengaduan({
     setSavingRiwayat(true);
 
     try {
+      const fotoUrl = fotoRiwayatFile
+      ? await uploadToCloudinary(fotoRiwayatFile, 'sipede/riwayat')
+      : null;
       const res = await fetch(
         `${API_BASE}/pengaduan/${selectedReport.id}/riwayat`,
         {
@@ -330,7 +352,7 @@ export default function AdminPengaduan({
           body: JSON.stringify({
             judul: judulRiwayat,
             keterangan: keteranganRiwayat,
-            foto_url: fotoRiwayat || null,
+            foto_url: fotoUrl,
           }),
         }
       );
@@ -346,6 +368,7 @@ export default function AdminPengaduan({
       setKeteranganRiwayat('');
       setFotoRiwayat('');
       setNamaFotoRiwayat('');
+      setFotoRiwayatFile(null);
 
       onShowToast && onShowToast('Riwayat berhasil ditambahkan.');
     } catch (err) {
@@ -572,14 +595,18 @@ export default function AdminPengaduan({
                 <button
                   type="button"
                   className="adm-link-danger"
-                  onClick={() =>
+                  onClick={() => {
                     setWalkInForm({
                       ...walkInForm,
                       foto_url: '',
                       foto_nama: '',
                       foto_ukuran: '',
-                    })
-                  }
+                    });
+                    setWalkInPhotoFile(null);
+                    if (fileInputRef.current) {
+                      fileInputRef.current.value = '';
+                    }
+                  }}
                 >
                   Hapus
                 </button>
@@ -836,6 +863,7 @@ export default function AdminPengaduan({
                     onClick={() => {
                       setFotoRiwayat('');
                       setNamaFotoRiwayat('');
+                      setFotoRiwayatFile(null);
                     }}
                   >
                     Hapus Foto
